@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+private/
+google.json
+client_secret*.json
+profile.toml
+.env.*
+*.json
+*.pem
+*.key
+.DS_Store

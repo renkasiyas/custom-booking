@@ -1,0 +1,5 @@
+*
+!requirements.txt
+!profile.example.toml
+!app/
+app/__pycache__

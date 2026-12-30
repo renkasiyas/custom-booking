@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#151416">
+  <meta name="robots" content="noindex">
+  <title>{{ host.title }} with {{ host.name }}</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="booking.js"></script>
+</head>
+<body data-zone="{{ host.zone }}" data-duration="{{ host.duration }}">
+  <header>
+    <a href="{{ host.site }}" class="brand">{{ host.name }}</a>
+    <a href="{{ host.site }}" class="home">{{ host.site.host }}</a>
+  </header>
+  <main>
+    <section class="info">
+      <h1>{{ host.title }}</h1>
+      <p class="meta">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span id="duration">{{ host.duration }} min</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-4v12l-6-4"/></svg>
+        Google Meet
+      </p>
+      <p class="description">{{ host.description }}</p>
+      <label class="zone">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+        <select aria-label="Time zone" id="zone"></select>
+      </label>
+    </section>
+    <div id="flow">
+      <noscript>Turn on JavaScript to check the calendar or use the email link below.</noscript>
+      <p id="status" role="status" tabindex="-1"></p>
+      <button hidden id="retry">Try again</button>
+      <div id="picker" hidden>
+        <section>
+          <div class="month">
+            <h2 id="month" aria-live="polite"></h2>
+            <button id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+            <button id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+          </div>
+          <div class="week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+          <div id="days"></div>
+        </section>
+        <section>
+          <h2 aria-live="polite" id="date"></h2>
+          <div id="times"></div>
+        </section>
+      </div>
+      <button hidden id="keep">Keep current booking</button>
+      <section hidden id="review">
+        <button class="text" id="back"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Change time</button>
+        <h2 id="when" tabindex="-1"></h2>
+        <form id="form">
+          <div id="guest">
+            <label>Name<input required name="name" maxlength="100" autocomplete="name" pattern=".*\S.*"></label>
+            <label>Email<input required name="email" type="email" maxlength="254" autocomplete="email"></label>
+            <label class="wide">What would you like to discuss? <span>(optional)</span><textarea name="note" maxlength="500" rows="3"></textarea></label>
+          </div>
+          <p>Google Calendar will send you a Meet invitation.</p>
+          <button class="primary" id="confirm">Book call</button>
+        </form>
+      </section>
+      <section hidden id="booked">
+        <h2 id="result" tabindex="-1"></h2>
+        <p id="summary"></p>
+        <p id="hint"></p>
+        <div class="row">
+          <a class="primary" id="meet" target="_blank" rel="noopener noreferrer">Open Google Meet</a>
+          <button id="copy">Copy private link</button>
+        </div>
+        <div class="row" id="changes">
+          <button class="text" id="move">Reschedule</button>
+          <button class="text" id="cancel">Cancel booking</button>
+        </div>
+        <div hidden id="prompt">
+          <p>Cancel this call for everyone?</p>
+          <div class="row"><button id="no">Keep booking</button><button id="yes">Yes, cancel</button></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>Prefer email? <a href="mailto:{{ host.email }}">{{ host.email }}</a></footer>
+</body>
+</html>
