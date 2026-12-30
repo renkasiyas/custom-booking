@@ -39,7 +39,10 @@ select {background:var(--bg);width:100%;min-width:0;border:0;cursor:pointer;min-
 h2 {font-size:1.25rem;line-height:1.3;letter-spacing:-.025em}
 .month h2 {margin-right:auto}
 #date {display:flex;align-items:center;min-height:44px;margin-bottom:.8rem}
-.week,#days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px}
+.week,#days {display:grid;grid-template-columns:repeat(var(--columns,7),minmax(0,1fr));text-align:center;gap:3px}
+#picker[data-weekends=false] {--columns:5}
+#picker[data-weekends=false] #days button {max-width:48px;justify-self:center}
+.month h2 {display:flex;align-items:center;min-height:44px}
 .week {font-size:.875rem;color:var(--dim);padding-block:.5rem}
 button,.primary {min-height:44px;padding:.55rem .85rem;border:1px solid #5a525b;background:transparent;cursor:pointer;border-radius:.45rem;touch-action:manipulation}
 .month button,#days button {padding:0;border-color:transparent}

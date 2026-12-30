@@ -18,6 +18,13 @@ export BOOKING_PROFILE="$PWD/profile.toml"
 
 Edit `profile.toml` before connecting. Set your public name, website, primary calendar email and IANA time zone. The example offers 30-minute calls on weekdays from 10 am to 4 pm, with two hours of notice and a 30-day window including today. Weekdays use Monday as 1. Use local dates such as `closed_dates = [2027-01-01]` for holidays.
 
+Set `show_weekends = false` to display Monday through Friday and exclude weekend starts. Leave it on to display both weekend columns. The `weekdays` setting still controls which days can be booked.
+
+Choose one booking window in your profile.
+
+- `days_ahead = 30` uses a rolling 30-day window with a monthly calendar.
+- `weeks_ahead = 2` shows the current week and the next two weeks together. Set it to any integer from 0 through 12. The window advances on Monday at midnight in the host time zone. Notice periods, busy times and closed dates still apply.
+
 ```sh
 mkdir -p private
 chmod 700 private

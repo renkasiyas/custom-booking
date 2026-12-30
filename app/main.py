@@ -8,7 +8,7 @@ from typing import Annotated
 from uuid import uuid4
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -126,8 +126,11 @@ def create_app():
         return FileResponse(HERE / "booking.js")
 
     @app.get("/book/slots")
-    def slots():
-        starts = list(profile.starts(datetime.now(UTC)))
+    def slots(response: Response):
+        now = datetime.now(UTC)
+        if profile.weeks_ahead is not None:
+            response.headers["X-Booking-Week-Start"] = profile.week_start(now).isoformat()
+        starts = list(profile.starts(now))
         if not starts:
             return []
         busy = google.busy(starts[0], starts[-1] + profile.duration * 60)

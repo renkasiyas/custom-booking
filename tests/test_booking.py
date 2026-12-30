@@ -133,3 +133,62 @@ def test_standalone_page(host, monkeypatch):
             assert str(host.site) in response.text
         assert "/assets/" not in client.get("/book/style.css").text
         assert client.get("/profile.example.toml").status_code == 404
+
+
+def test_calendar_weeks_roll_over_at_host_midnight(host):
+    profile = host.model_dump(exclude={"days_ahead"})
+    profile.update(weeks_ahead=2, show_weekends=False, weekdays=set(range(1, 8)), notice_hours=24)
+    schedule = type(host)(**profile)
+    now = datetime.fromisoformat("2026-12-30T15:00:00-06:00")
+    times = list(schedule.starts(now))
+    assert schedule.week_start(now) == date(2026, 12, 28)
+    assert times[0] == epoch("2026-12-31T15:00:00-06:00")
+    assert times[-1] == epoch("2027-01-15T15:30:00-06:00")
+    assert all(datetime.fromtimestamp(t, ZoneInfo(schedule.zone)).weekday() < 5 for t in times)
+
+    # It is already Monday in UTC while the host is still on Sunday.
+    before = datetime(2027, 1, 4, 5, 59, tzinfo=UTC)
+    after = datetime(2027, 1, 4, 6, 0, tzinfo=UTC)
+    assert list(schedule.starts(before))[-1] == times[-1]
+    assert list(schedule.starts(after))[-1] == epoch("2027-01-22T15:30:00-06:00")
+    schedule.show_weekends = True
+    assert list(schedule.starts(now))[-1] == epoch("2027-01-17T15:30:00-06:00")
+    schedule.weeks_ahead = 0
+    assert list(schedule.starts(now))[-1] == epoch("2027-01-03T15:30:00-06:00")
+
+
+def test_window_configuration(host):
+    assert host.show_weekends and host.weeks_ahead is None
+    fields = host.model_dump(exclude={"days_ahead"})
+    for args in [{}, {"weeks_ahead": -1}, {"weeks_ahead": 13},
+                 {"weeks_ahead": 2, "days_ahead": 30}]:
+        with pytest.raises(ValidationError):
+            type(host)(**(fields | args))
+
+
+def test_week_grid_and_booking_boundary(host, monkeypatch):
+    import app.main as main
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz):
+            return datetime(2026, 12, 30, 21, tzinfo=UTC).astimezone(tz)
+
+    host.days_ahead, host.weeks_ahead, host.show_weekends = None, 2, False
+    monkeypatch.setattr(main, "datetime", Clock)
+    monkeypatch.setattr(main, "load_schedule", lambda: host)
+    monkeypatch.setattr(main.Google, "busy", lambda *args: [])
+    monkeypatch.setattr(main.Google, "event", lambda *args: None)
+    headers = {"Authorization": "Bearer " + "a" * 64}
+    with TestClient(create_app()) as client:
+        page = client.get("/book/").text
+        assert 'data-weeks="3"' in page and 'data-weekends="false"' in page
+        assert '<span>Sa</span>' not in page and 'id="next"' not in page
+        slots = client.get("/book/slots")
+        assert slots.headers["X-Booking-Week-Start"] == "2026-12-28"
+        assert slots.json()[-1] == epoch("2027-01-15T15:30:00-06:00")
+        data = {"name":"Guest", "email":"guest@example.com", "start":epoch("2027-01-18T10:00:00-06:00")}
+        assert client.post("/book/meeting", headers=headers, json=data).status_code == 409
+        event = {"start": {"dateTime": "2027-01-04T10:00:00-06:00"}}
+        monkeypatch.setattr(main.Google, "event", lambda *args: event)
+        assert client.put("/book/meeting", headers=headers, json={"start":data["start"]}).status_code == 409
