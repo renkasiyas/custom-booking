@@ -1,6 +1,9 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const zone = $("zone");
+const weekCount = Number($("picker").dataset.weeks);
+const showWeekends = $("picker").dataset.weekends === "true";
+let weekStart;
 const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const zones = new Set([local, document.body.dataset.zone, "UTC", ...(Intl.supportedValuesOf?.("timeZone") || [])]);
 for (const id of zones) zone.add(new Option(id.replaceAll("_", " "), id));
@@ -27,21 +30,21 @@ function button(label, onClick) {
   return item;
 }
 
-function renderPicker() {
-  const dates = new Map();
-  const formatter = new Intl.DateTimeFormat("sv-SE", {timeZone:zone.value,
-    year:"numeric", month:"2-digit", day:"2-digit"});
-  for (const t of slots) {
-    const key = formatter.format(t * 1000);
-    if (!dates.has(key)) dates.set(key, []);
-    dates.get(key).push(t);
+// UTC here represents a civil date, independent of the browser's time zone and DST.
+const dayMs = 86400000;
+const mondayIndex = date => (new Date(date).getUTCDay() + 6) % 7;
+const visible = date => showWeekends || mondayIndex(date) < 5;
+
+function calendarDays(dates) {
+  if (weekCount) {
+    const end = weekStart + (weekCount * 7 - (showWeekends ? 1 : 3)) * dayMs;
+    $("month").textContent = new Intl.DateTimeFormat("en-US", {
+      timeZone:"UTC", month:"short", day:"numeric", year:"numeric"
+    }).formatRange(weekStart, end);
+    return Array.from({length:weekCount * 7}, (_, i) => weekStart + i * dayMs).filter(visible);
   }
-  if (!dates.has(selectedDay)) selectedDay = dates.keys().next().value;
-  const [year, month, day] = selectedDay.split("-").map(Number);
-  const times = dates.get(selectedDay);
-  firstTime = times[0];
-  $("month").textContent = fmt(times[0], {month:"long", year:"numeric"});
-  $("date").textContent = fmt(times[0], {weekday:"short", month:"short", day:"numeric"});
+  const [year, month] = selectedDay.split("-").map(Number);
+  $("month").textContent = fmt(firstTime, {month:"long", year:"numeric"});
   const months = [...new Set([...dates.keys()].map(key => key.slice(0,7)))];
   const index = months.indexOf(selectedDay.slice(0,7));
   for (const [id, offset] of [["prev",-1],["next",1]]) {
@@ -53,13 +56,44 @@ function renderPicker() {
       $("days").querySelector('[aria-pressed="true"]').focus();
     };
   }
-  const start = (new Date(Date.UTC(year, month-1, 1)).getUTCDay() + 6) % 7;
+  const start = Date.UTC(year, month-1, 1);
   const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const days = Array.from({length:count}, (_, i) => start + i * dayMs).filter(visible);
+  return [...Array(mondayIndex(days[0])).fill(null), ...days];
+}
+
+function renderPicker() {
+  const dates = new Map();
+  const formatter = new Intl.DateTimeFormat("sv-SE", {timeZone:zone.value,
+    year:"numeric", month:"2-digit", day:"2-digit"});
+  for (const t of slots) {
+    const key = formatter.format(t * 1000);
+    const day = Date.parse(key);
+    if (!visible(day) || (weekCount && (day < weekStart || day >= weekStart + weekCount * 7 * dayMs))) continue;
+    if (!dates.has(key)) dates.set(key, []);
+    dates.get(key).push(t);
+  }
+  if (!dates.has(selectedDay)) selectedDay = dates.keys().next().value;
+  const times = dates.get(selectedDay) || [];
+  if (!times.length) {
+    $("days").replaceChildren();
+    $("times").replaceChildren();
+    $("date").textContent = "";
+    $("month").textContent = "No open times in this time zone.";
+    for (const id of ["prev", "next"]) if ($(id)) $(id).disabled = true;
+    return;
+  }
+  firstTime = times[0];
+  $("date").textContent = fmt(firstTime, {weekday:"short", month:"short", day:"numeric"});
   $("days").replaceChildren();
-  for (let i=0; i<start; i++) $("days").append(document.createElement("span"));
-  for (let i=1; i<=count; i++) {
-    const key = selectedDay.slice(0,8) + String(i).padStart(2,"0");
-    const item = button(i, () => {
+  for (const day of calendarDays(dates)) {
+    if (day === null) {
+      $("days").append(document.createElement("span"));
+      continue;
+    }
+    const date = new Date(day);
+    const key = date.toISOString().slice(0,10);
+    const item = button(date.getUTCDate(), () => {
       selectedDay = key;
       renderPicker();
       $("days").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
@@ -67,7 +101,7 @@ function renderPicker() {
     });
     item.disabled = !dates.has(key);
     if (!item.disabled) {
-      item.setAttribute("aria-pressed", i === day);
+      item.setAttribute("aria-pressed", key === selectedDay);
       item.setAttribute("aria-label", dateText(dates.get(key)[0]));
     }
     $("days").append(item);
@@ -88,6 +122,10 @@ async function request(path, method = "GET", data) {
   if (response.status === 204) return;
   const payload = await response.json();
   if (!response.ok) throw Object.assign(new Error(payload.detail), {code:response.status, field:payload.field});
+  if (path === "slots" && weekCount) {
+    weekStart = Date.parse(response.headers.get("X-Booking-Week-Start"));
+    if (!Number.isFinite(weekStart)) throw new Error("Missing calendar start");
+  }
   return payload;
 }
 
@@ -160,11 +198,11 @@ function review(t) {
 $("back").onclick = () => {
   selectedDay = dayKey(chosen);
   displaySlots(slots);
-  $("times").querySelector(`[data-start="${chosen}"]`).focus();
+  $("times").querySelector(`[data-start="${chosen}"]`)?.focus();
 };
 zone.onchange = () => {
   if (!$("picker").hidden) {
-    selectedDay = dayKey(firstTime);
+    if (firstTime) selectedDay = dayKey(firstTime);
     renderPicker();
   } else if (!$("review").hidden) {
     $("when").textContent = range(chosen, chosen + Number(document.body.dataset.duration)*60);

@@ -33,14 +33,17 @@
       <noscript>Turn on JavaScript to check the calendar or use the email link below.</noscript>
       <p id="status" role="status" tabindex="-1"></p>
       <button hidden id="retry">Try again</button>
-      <div id="picker" hidden>
+      <div id="picker" hidden data-weekends="{{ host.show_weekends | lower }}"
+           data-weeks="{{ host.weeks_ahead + 1 if host.weeks_ahead is not none else 0 }}">
         <section>
           <div class="month">
             <h2 id="month" aria-live="polite"></h2>
+            {% if host.weeks_ahead is none %}
             <button id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
             <button id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+            {% endif %}
           </div>
-          <div class="week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+          <div class="week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span>{% if host.show_weekends %}<span>Sa</span><span>Su</span>{% endif %}</div>
           <div id="days"></div>
         </section>
         <section>

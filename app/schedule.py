@@ -21,7 +21,9 @@ class Schedule(BaseModel):
     zone: str
     duration: int = Field(ge=5, le=480)
     notice_hours: int = Field(ge=0)
-    days_ahead: int = Field(ge=1, le=90)
+    days_ahead: int | None = Field(default=None, ge=1, le=90)
+    weeks_ahead: int | None = Field(default=None, ge=0, le=12)
+    show_weekends: bool = True
     weekdays: set[int]
     opens: time
     closes: time
@@ -30,17 +32,29 @@ class Schedule(BaseModel):
     @model_validator(mode="after")
     def check_hours(self):
         ZoneInfo(self.zone)
+        if (self.days_ahead is None) == (self.weeks_ahead is None):
+            raise ValueError("Set exactly one of days_ahead or weeks_ahead")
         if self.opens >= self.closes or not self.weekdays <= set(range(1, 8)):
             raise ValueError("Use ISO weekdays and a same-day time range")
         return self
+
+    def week_start(self, now: datetime) -> date:
+        today = now.astimezone(ZoneInfo(self.zone)).date()
+        return today - timedelta(days=today.weekday())
 
     def starts(self, now: datetime):
         zone = ZoneInfo(self.zone)
         first = now.astimezone(zone).date()
         earliest = now + timedelta(hours=self.notice_hours)
         step = timedelta(minutes=self.duration)
-        for offset in range(self.days_ahead):
+        days = self.days_ahead
+        if self.weeks_ahead is not None:
+            stop = self.week_start(now) + timedelta(weeks=self.weeks_ahead + 1)
+            days = (stop - first).days
+        for offset in range(days):
             day = first + timedelta(days=offset)
+            if not self.show_weekends and day.weekday() >= 5:
+                continue
             if day.isoweekday() not in self.weekdays or day in self.closed_dates:
                 continue
             cursor = datetime.combine(day, self.opens, zone).astimezone(UTC)
